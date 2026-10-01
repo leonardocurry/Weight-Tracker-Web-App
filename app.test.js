@@ -1,0 +1,55 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const vm = require('node:vm');
+const data = require('./weight-data.js');
+
+function start(storage) {
+  function element(tag = 'div') {
+    return { tag, attributes: {}, children: [], dataset: {}, value: '', textContent: '',
+      setAttribute(key, value) { this.attributes[key] = value; },
+      append(...children) { this.children.push(...children); },
+      replaceChildren(...children) { this.children = children; },
+      addEventListener(name, callback) { this[name] = callback; }
+    };
+  }
+  const elements = new Map();
+  const document = {
+    getElementById(id) { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); },
+    createElement: element,
+    createElementNS: (_, tag) => element(tag)
+  };
+  const window = { WeightData: data, localStorage: storage, addEventListener() {} };
+  vm.runInNewContext(readFileSync(require.resolve('./app.js'), 'utf8'), { document, window, Intl, Date });
+  return { get: id => document.getElementById(id), save(weight) {
+    document.getElementById('daily-weight').valueAsNumber = weight;
+    document.getElementById('weight-form').submit({ preventDefault() {} });
+  } };
+}
+
+test('save updates chart, card, history, and survives app reload', () => {
+  const values = new Map();
+  const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
+  const app = start(storage);
+  assert.equal(app.get('weight-history').hidden, true);
+  app.save(174.5);
+  assert.equal(app.get('current-weight').textContent, '174.5');
+  assert.equal(app.get('weight-history').hidden, false);
+  assert.equal(app.get('history-rows').children.length, 1);
+  assert.equal(app.get('progress-chart').children[0].children.filter(node => node.tag === 'circle').length, 1);
+  assert.match(app.get('weight-status').textContent, /Saved/);
+  app.save(174);
+  assert.equal(app.get('history-rows').children.length, 1);
+  const reloaded = start(storage);
+  assert.equal(reloaded.get('current-weight').textContent, '174');
+  assert.equal(reloaded.get('history-rows').children.length, 1);
+});
+
+test('failed storage writes show an error and do not plot unsaved data', () => {
+  const app = start({ getItem: () => null, setItem() { throw new Error('Storage blocked'); } });
+  app.save(174);
+  assert.match(app.get('weight-status').textContent, /not saved/);
+  assert.equal(app.get('weight-status').dataset.error, 'true');
+  assert.equal(app.get('history-rows').children.length, 0);
+  assert.equal(app.get('current-weight').textContent, '175');
+});
