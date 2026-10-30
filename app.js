@@ -50,6 +50,9 @@ function render(entries) {
   });
   document.getElementById('history-rows').replaceChildren(...rows);
   document.getElementById('weight-history').hidden = entries.length === 0;
+  const lowest = entries.reduce((best, entry) => !best || entry.weight < best.weight || (entry.weight === best.weight && entry.date < best.date) ? entry : best, null);
+  document.getElementById('lowest-weight').textContent = lowest ? `${number.format(lowest.weight)} lbs` : 'No entries yet';
+  document.getElementById('lowest-date').textContent = lowest ? `First recorded on ${formatDate(data.dayNumber(lowest.date))}` : 'Save your first weight to see your lowest recorded weight and date.';
   const latest = entries.length ? entries[entries.length - 1].weight : 175;
   document.getElementById('current-weight').textContent = number.format(latest);
   document.getElementById('goal-distance').textContent = latest > 155 ? `${number.format(latest - 155)} lbs to my goal` : 'Goal reached';
@@ -61,6 +64,8 @@ function load() {
   } catch {
     render([]);
     document.getElementById('chart-note').textContent = 'Saved entries could not be loaded.';
+    document.getElementById('lowest-weight').textContent = 'Unavailable';
+    document.getElementById('lowest-date').textContent = 'Saved entries could not be loaded.';
     status.textContent = 'Unable to read saved weights. Your stored data has not been changed. Check browser storage access and reload.';
     status.dataset.error = 'true';
   }

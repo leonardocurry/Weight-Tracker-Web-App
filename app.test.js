@@ -32,8 +32,10 @@ test('save updates chart, card, history, and survives app reload', () => {
   const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
   const app = start(storage);
   assert.equal(app.get('weight-history').hidden, true);
+  assert.equal(app.get('lowest-weight').textContent, 'No entries yet');
   app.save(174.5);
   assert.equal(app.get('current-weight').textContent, '174.5');
+  assert.equal(app.get('lowest-weight').textContent, '174.5 lbs');
   assert.equal(app.get('weight-history').hidden, false);
   assert.equal(app.get('history-rows').children.length, 1);
   assert.equal(app.get('progress-chart').children[0].children.filter(node => node.tag === 'circle').length, 1);
@@ -42,6 +44,7 @@ test('save updates chart, card, history, and survives app reload', () => {
   assert.equal(app.get('history-rows').children.length, 1);
   const reloaded = start(storage);
   assert.equal(reloaded.get('current-weight').textContent, '174');
+  assert.equal(reloaded.get('lowest-weight').textContent, '174 lbs');
   assert.equal(reloaded.get('history-rows').children.length, 1);
 });
 
@@ -52,4 +55,27 @@ test('failed storage writes show an error and do not plot unsaved data', () => {
   assert.equal(app.get('weight-status').dataset.error, 'true');
   assert.equal(app.get('history-rows').children.length, 0);
   assert.equal(app.get('current-weight').textContent, '175');
+  assert.equal(app.get('lowest-weight').textContent, 'No entries yet');
+});
+
+test('lowest weight uses saved history and the earliest date for ties', () => {
+  const entries = [{ date: '2026-01-01', weight: 173 }, { date: '2026-01-04', weight: 170.5 }, { date: '2026-01-09', weight: 170.5 }, { date: '2026-01-10', weight: 172 }];
+  const app = start({ getItem: () => JSON.stringify(entries) });
+  assert.equal(app.get('lowest-weight').textContent, '170.5 lbs');
+  const expectedDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date('2026-01-04T00:00:00Z'));
+  assert.equal(app.get('lowest-date').textContent, `First recorded on ${expectedDate}`);
+});
+
+test('correcting today upward recalculates the lowest from remaining entries', () => {
+  let raw = JSON.stringify([{ date: '2020-01-01', weight: 172 }]);
+  const app = start({ getItem: () => raw, setItem: (_, value) => { raw = value; } });
+  app.save(170);
+  assert.equal(app.get('lowest-weight').textContent, '170 lbs');
+  app.save(174);
+  assert.equal(app.get('lowest-weight').textContent, '172 lbs');
+});
+
+test('unreadable storage shows lowest weight as unavailable', () => {
+  const app = start({ getItem: () => '{broken' });
+  assert.equal(app.get('lowest-weight').textContent, 'Unavailable');
 });
