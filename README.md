@@ -15,7 +15,7 @@ Then visit http://localhost:5173. No build or dependencies required. Google Font
 
 ## Daily tracking
 
-Enter today's weight in pounds and press **Save weight** or Enter. The app uses your device's local calendar date. Saving again on the same day replaces that day's weight. Missed days are not assigned weights: the chart spaces entries by elapsed calendar days and connects only recorded points. A single entry displays a dot. Expand **View recorded weights** for exact dates and values.
+Choose an **Entry date**, enter your weight in pounds, and press **Save weight** or Enter. The date defaults to your device's local today; choose an earlier date to add a missed entry. Future dates are not allowed. Saving again for an existing date replaces that date's weight. Entries are plotted in date order, and current weight always reflects the latest dated entry. Missed days are not assigned weights: the chart spaces entries by elapsed calendar days and connects only recorded points. A single entry displays a dot. Expand **View recorded weights** for exact dates and values.
 
 Entries persist in `localStorage` under `my-weight-loss-journey.entries.v1`. They remain after refresh or reopening in the same browser, but do not sync between devices. Clearing site data removes them; private browsing may discard them. Storage errors are shown without reporting a successful save or overwriting unreadable data. The initial 175 lbs is not inserted as a history entry.
 

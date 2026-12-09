@@ -79,3 +79,32 @@ test('unreadable storage shows lowest weight as unavailable', () => {
   const app = start({ getItem: () => '{broken' });
   assert.equal(app.get('lowest-weight').textContent, 'Unavailable');
 });
+
+test('past entries are plotted in order, survive reload, and can be corrected', () => {
+  let raw = null;
+  const storage = { getItem: () => raw, setItem: (_, value) => { raw = value; } };
+  const app = start(storage);
+  assert.equal(app.get('weight-date').value, data.localDate());
+  app.save(175);
+  app.get('weight-date').value = '2020-01-02';
+  app.save(170);
+  assert.equal(app.get('current-weight').textContent, '175');
+  assert.equal(app.get('lowest-weight').textContent, '170 lbs');
+  assert.equal(data.readEntries(storage)[0].date, '2020-01-02');
+  assert.equal(app.get('progress-chart').children[0].children.filter(node => node.tag === 'circle').length, 2);
+  app.save(171);
+  assert.equal(data.readEntries(storage).length, 2);
+  assert.equal(data.readEntries(storage)[0].weight, 171);
+  assert.equal(start(storage).get('lowest-weight').textContent, '171 lbs');
+});
+
+test('missing, invalid, and future entry dates do not write to storage', () => {
+  let writes = 0;
+  const app = start({ getItem: () => null, setItem() { writes++; } });
+  for (const date of ['', '2026-02-30', '9999-12-31']) {
+    app.get('weight-date').value = date;
+    app.save(170);
+    assert.match(app.get('weight-status').textContent, /today or earlier/);
+  }
+  assert.equal(writes, 0);
+});

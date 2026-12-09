@@ -2,6 +2,11 @@
 const data = window.WeightData;
 const chart = document.getElementById('progress-chart');
 const input = document.getElementById('daily-weight');
+const dateInput = document.getElementById('weight-date');
+dateInput.value = data.localDate();
+dateInput.max = data.localDate();
+dateInput.min = '0001-01-01';
+dateInput.addEventListener('focus', () => { dateInput.max = data.localDate(); });
 const status = document.getElementById('weight-status');
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 const dateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
@@ -74,16 +79,25 @@ function load() {
 document.getElementById('weight-form').addEventListener('submit', event => {
   event.preventDefault();
   const weight = input.valueAsNumber;
+  const entryDate = dateInput.value;
+  dateInput.max = data.localDate();
+  try {
+    data.dayNumber(entryDate);
+    if (entryDate < '0001-01-01' || entryDate > data.localDate()) throw new Error('Invalid entry date.');
+  } catch {
+    status.textContent = 'Choose a valid date today or earlier.';
+    status.dataset.error = 'true';
+    return;
+  }
   if (!data.validWeight(weight)) {
     status.textContent = 'Enter a positive weight with at most one decimal place.';
     status.dataset.error = 'true';
     return;
   }
   try {
-    const today = data.localDate();
-    const entries = data.saveWeight(window.localStorage, weight, today);
+    const entries = data.saveWeight(window.localStorage, weight, entryDate);
     render(entries);
-    status.textContent = `Saved ${number.format(weight)} lbs for ${formatDate(data.dayNumber(today))}.`;
+    status.textContent = `Saved ${number.format(weight)} lbs for ${formatDate(data.dayNumber(entryDate))}.`;
     status.dataset.error = 'false';
     input.value = '';
   } catch {

@@ -73,12 +73,16 @@
           </section>
 
           <form class="daily-weight" id="weight-form">
-            <label for="daily-weight">Today's weight <span>(lbs)</span></label>
+            <div class="entry-date-row">
+              <label for="weight-date">Entry date</label>
+              <input id="weight-date" name="weight-date" type="date" required aria-describedby="weight-help weight-status" />
+            </div>
+            <label for="daily-weight">Weight <span>(lbs)</span></label>
             <div class="weight-entry-row">
               <input id="daily-weight" name="daily-weight" type="number" inputmode="decimal" min="0.1" step="0.1" placeholder="Enter your weight" required aria-describedby="weight-help weight-status" />
               <button type="submit">Save weight</button>
             </div>
-            <p id="weight-help" class="input-help">Saved in this browser. Saving again today updates today's entry.</p>
+            <p id="weight-help" class="input-help">Choose today or a past date. Saving again for that date updates its entry. Saved in this browser.</p>
             <p id="weight-status" class="input-status" role="status" aria-live="polite"></p>
             <noscript>Enable JavaScript to save weights and display your progress.</noscript>
           </form>
