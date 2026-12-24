@@ -4,7 +4,7 @@ const { readFileSync } = require('node:fs');
 const vm = require('node:vm');
 const data = require('./weight-data.js');
 
-function start(storage) {
+function start(storage, dataApi = data) {
   function element(tag = 'div') {
     return { tag, attributes: {}, children: [], dataset: {}, value: '', textContent: '',
       setAttribute(key, value) { this.attributes[key] = value; },
@@ -15,13 +15,14 @@ function start(storage) {
   }
   const elements = new Map();
   const document = {
+    addEventListener(name, callback) { this[name] = callback; },
     getElementById(id) { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); },
     createElement: element,
     createElementNS: (_, tag) => element(tag)
   };
-  const window = { WeightData: data, localStorage: storage, addEventListener() {} };
+  const window = { WeightData: dataApi, localStorage: storage, addEventListener(name, callback) { this[name] = callback; }, setInterval(callback) { this.tick = callback; } };
   vm.runInNewContext(readFileSync(require.resolve('./app.js'), 'utf8'), { document, window, Intl, Date });
-  return { get: id => document.getElementById(id), save(weight) {
+  return { window, document, get: id => document.getElementById(id), save(weight) {
     document.getElementById('daily-weight').valueAsNumber = weight;
     document.getElementById('weight-form').submit({ preventDefault() {} });
   } };
@@ -92,10 +93,33 @@ test('past entries are plotted in order, survive reload, and can be corrected', 
   assert.equal(app.get('lowest-weight').textContent, '170 lbs');
   assert.equal(data.readEntries(storage)[0].date, '2020-01-02');
   assert.equal(app.get('progress-chart').children[0].children.filter(node => node.tag === 'circle').length, 2);
+  assert.equal(app.get('weight-date').value, data.localDate());
+  app.get('weight-date').value = '2020-01-02';
   app.save(171);
   assert.equal(data.readEntries(storage).length, 2);
   assert.equal(data.readEntries(storage)[0].weight, 171);
   assert.equal(start(storage).get('lowest-weight').textContent, '171 lbs');
+});
+
+test('date follows local day changes and resets on page restore without interrupting same-day past selection', () => {
+  let today = '2026-12-16';
+  const app = start({ getItem: () => null }, { ...data, localDate: () => today });
+  assert.equal(app.get('weight-date').value, today);
+  app.get('weight-date').value = '2026-12-01';
+  app.window.tick();
+  app.window.focus();
+  assert.equal(app.get('weight-date').value, '2026-12-01');
+  today = '2026-12-17';
+  app.window.tick();
+  assert.equal(app.get('weight-date').value, today);
+  assert.equal(app.get('weight-date').max, today);
+  today = '2026-12-18';
+  app.document.visibilityState = 'visible';
+  app.document.visibilitychange();
+  assert.equal(app.get('weight-date').value, today);
+  app.get('weight-date').value = '2026-12-01';
+  app.window.pageshow();
+  assert.equal(app.get('weight-date').value, today);
 });
 
 test('missing, invalid, and future entry dates do not write to storage', () => {

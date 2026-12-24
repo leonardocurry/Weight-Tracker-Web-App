@@ -3,10 +3,22 @@ const data = window.WeightData;
 const chart = document.getElementById('progress-chart');
 const input = document.getElementById('daily-weight');
 const dateInput = document.getElementById('weight-date');
-dateInput.value = data.localDate();
-dateInput.max = data.localDate();
+let pickerDay = data.localDate();
+function refreshEntryDate(reset = false) {
+  const today = data.localDate();
+  dateInput.max = today;
+  if (reset || today !== pickerDay) dateInput.value = today;
+  pickerDay = today;
+}
+refreshEntryDate(true);
 dateInput.min = '0001-01-01';
-dateInput.addEventListener('focus', () => { dateInput.max = data.localDate(); });
+dateInput.addEventListener('focus', () => refreshEntryDate());
+window.addEventListener('pageshow', () => refreshEntryDate(true));
+window.addEventListener('focus', () => refreshEntryDate());
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') refreshEntryDate();
+});
+window.setInterval(() => refreshEntryDate(), 60000);
 const status = document.getElementById('weight-status');
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 const dateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
@@ -100,6 +112,7 @@ document.getElementById('weight-form').addEventListener('submit', event => {
     status.textContent = `Saved ${number.format(weight)} lbs for ${formatDate(data.dayNumber(entryDate))}.`;
     status.dataset.error = 'false';
     input.value = '';
+    refreshEntryDate(true);
   } catch {
     status.textContent = 'Weight was not saved. Browser storage may be unavailable, full, or contain unreadable data. Your previous entries have not been overwritten.';
     status.dataset.error = 'true';
